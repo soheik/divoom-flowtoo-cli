@@ -51,3 +51,6 @@ macOS 27 / Swift 6.4のMacでビルドし、FlowToo実機で `brightness`、`tex
 
 ## 免責
 Divoomとは無関係の非公式ツールです。「Divoom」「FlowToo」はDivoomの商標です。プロトコルは公開されている実装と実機の挙動から相互運用のために調べたもので、動作は保証しません。使用は自己責任でお願いします。
+
+## ライセンス
+MIT（`LICENSE`）。hass-divoom 由来の部分は、同梱の `LICENSE-hass-divoom.txt`（MIT）に従います。
