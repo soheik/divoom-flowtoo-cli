@@ -1,10 +1,12 @@
-# FlowToo CLI for Mac
-Divoom FlowToo にテキストと静止画を表示し、明るさ・時計フェイス・カウントダウンを切り替える小さなCLI。Home Assistant、常駐サーバー、クラウド認証は不要です。Bluetooth Classic / RFCOMMを使います。
+**English** | [日本語](README.ja.md)
 
-## はじめに
-1. FlowTooを起動し、Macの「システム設定 → Bluetooth」でペアリングします。
-2. `git clone https://github.com/soheik/divoom-flowtoo-cli.git` で取得し、そのフォルダをターミナルで開きます。Python 3.10以上とXcode Command Line Toolsが必要です。後者がなければ `xcode-select --install` を実行してください。
-3. 下記の `AA:…` を、`./flowtoo devices` で表示された **自分のFlowTooのアドレス** に置き換えます。一覧が空ならまずMacでペアリング済みか確認してください。名前を変更した場合は元に戻すか、分かっている機器アドレスを手動で指定できます。
+# FlowToo CLI for Mac
+A small CLI that shows text and still images on a Divoom FlowToo and changes its brightness, clock face and countdown. It talks to the device directly over Bluetooth Classic / RFCOMM, so you don't need Home Assistant, a background server or a cloud login.
+
+## Getting started
+1. Turn on the FlowToo and pair it with your Mac in System Settings → Bluetooth.
+2. Run `git clone https://github.com/soheik/divoom-flowtoo-cli.git` and open the folder in Terminal. You need Python 3.10 or later and the Xcode Command Line Tools; if you don't have the latter, run `xcode-select --install`.
+3. Replace `AA:…` below with **your FlowToo's address** as shown by `./flowtoo devices`. If the list is empty, check that the FlowToo is paired with this Mac. If you renamed the device, rename it back or pass its address by hand.
 
 ```sh
 bash install.sh
@@ -14,25 +16,27 @@ export PATH="$PWD:$PATH"
 flowtoo brightness 30
 ```
 
-ターミナルへのBluetoothアクセスを求められたら許可してください。接続エラー時は、MacでFlowTooを音声出力先にしていないことを確認し、必要ならBluetoothのオーディオ接続を解除します（ペアリングは残す）。スマホのDivoomアプリも閉じてから、再試行してください。このCLIが音声接続を自動で切ることはありません。
+If macOS asks whether Terminal may use Bluetooth, allow it. If the connection fails, make sure the FlowToo isn't your Mac's audio output; if needed, disconnect its Bluetooth audio connection but keep it paired. Close the Divoom app on your phone too, then try again. This CLI never disconnects the audio connection for you.
 
-## コマンド
+## Commands
 ```sh
 flowtoo text "Task completed"
 flowtoo image success.gif
 flowtoo brightness 30
 flowtoo clock 848
 flowtoo countdown 25:00
+flowtoo status
 ```
 
-- `text`：中央に折り返して描画し、**静止画1枚**として送信。日本語が表示されない場合は `--font /path/to/font.ttc` を `text` の引数として指定。
-- `image`：PNG/JPEG/GIFなど。GIFは1フレーム目のみ。縦横比を保ち、黒地に収めます。送信単位は本体液晶の物理解像度ではなく、上流実装と同じ128×128です。実機での拡大・配置は未確認です。
-- `brightness`：0〜100。
-- `clock`：時刻を設定するのではなく、時計フェイスのIDを指定。**切り替わるのは本体に入っている時計だけ**です。本体はIDを受け取りますが（応答 `bd 2a <ID>`）、公開カタログのID（848や10など）は、アプリで本体に入れていなければ表示されません。848は上流のREADMEにある例で、実機では切り替わりませんでした。
-- `countdown`：本体タイマーを分:秒で開始。25:00は25分。送信後はCLIを起動しておく必要はありません。
-- `--mac` でアドレスをその場で指定、`--channel` でRFCOMMチャンネルを指定できます（既定1）。共通オプションはサブコマンドの前に置きます。
+- `text`: wraps and centers the text, then sends it as **one still image**. If Japanese or other non-Latin text doesn't show, pass `--font /path/to/font.ttc` after `text`.
+- `image`: PNG, JPEG, GIF and so on. Only the first frame of a GIF is sent. The image keeps its aspect ratio and is fitted onto a black background. It is sent at 128×128, as in the upstream implementation, not at the screen's physical resolution. How the device scales and positions it hasn't been checked on real hardware.
+- `brightness`: 0 to 100.
+- `clock`: selects a clock face by ID; it doesn't set the time. **It only switches to clock faces already installed on the device.** The device accepts any ID (it replies `bd 2a <ID>`), but IDs from the public catalog, such as 848 or 10, don't show unless the Divoom app has installed that face on the device. 848 is the example from the upstream README, and it didn't switch on real hardware.
+- `countdown`: starts the device's timer, in minutes:seconds; 25:00 is 25 minutes. The CLI doesn't need to keep running after it sends the command.
+- `status`: shows the device ID, current brightness and device settings (24-hour clock, auto power-off and so on). `--json` prints the JSON the device sent as is. It sends the device-info request (`0xbd 2b 00`) and collects the device's reports until they stop for about 0.5 seconds. It doesn't change the screen.
+- `--mac` sets the address for one run and `--channel` sets the RFCOMM channel (default 1). Put these common options before the subcommand.
 
-## Bluetoothなしで確認
+## Trying it without Bluetooth
 ```sh
 flowtoo --dry-run --preview preview.png text "Task completed"
 flowtoo --dry-run --preview preview.png image success.gif
@@ -40,17 +44,17 @@ flowtoo --dry-run clock 848
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-まず `brightness 30`、次に `text` の順で、実際の画面を確認すると接続と画像転送を切り分けられます。`RFCOMM write completed` は書き込み結果で、画面が変わったことまで保証しません。画像転送は本体の要求を待ってからチャンクを送ります。要求を受信できなければ打ち切ります。接続済みで待機応答だけがないと確認した場合に限り、実験用に `flowtoo --send-without-request image success.gif` を試せます。
+To tell connection problems apart from image-transfer problems, check the screen after `brightness 30` first, then after `text`. `RFCOMM write completed` only means the write succeeded, not that the screen changed. For images, the CLI waits for the device to ask for the data before sending chunks, and gives up if no request arrives. Only if you've confirmed that the device is connected and just isn't sending that request, you can try `flowtoo --send-without-request image success.gif` as an experiment.
 
-macOS 27 / Swift 6.4のMacでビルドし、FlowToo実機で `brightness`、`text`、`image`、`countdown` の表示を確認しました（2026-12-13）。`clock` は上記のとおり、本体に入っている時計にしか効きません。書き換えるのは表示や設定のみで、カスタムページやファームウェアには触れません。
+Built on macOS 27 / Swift 6.4 and checked on a real FlowToo: `brightness`, `text`, `image`, `countdown` and `status` work (2026-12-13). As described above, `clock` only works for faces installed on the device. The CLI only changes what is shown and display settings; it doesn't touch custom pages or firmware.
 
-## 参照資料
-- [hass-divoom](https://github.com/d03n3rfr1tz3/hass-divoom/tree/7582d4fe56f75fe47834e063e7214a0b1ffcbff1) のFlowToo専用実装とテスト。RGB565ビッグエンディアン、Zstandard window log 16、転送の要求と再送、明るさ・時計・タイマーのコマンドを参照。上流のMITライセンスを同梱。
-- [divoom-minitoo-osx](https://github.com/alvinunreal/divoom-minitoo-osx/tree/09143f565d091948317f90f0d60cabb51b86c2c4) のmacOS RFCOMM接続方法と公開のプロトコル調査。MiniToo用のRGB888メディア形式は使っていません。
-- [Apple: IOBluetoothRFCOMMChannel](https://developer.apple.com/documentation/iobluetooth/iobluetoothrfcommchannel)。
+## References
+- [hass-divoom](https://github.com/d03n3rfr1tz3/hass-divoom/tree/7582d4fe56f75fe47834e063e7214a0b1ffcbff1): its FlowToo implementation and tests, for RGB565 big-endian pixels, Zstandard window log 16, transfer requests and resends, and the brightness, clock and timer commands. Its MIT license is included.
+- [divoom-minitoo-osx](https://github.com/alvinunreal/divoom-minitoo-osx/tree/09143f565d091948317f90f0d60cabb51b86c2c4): how it connects over RFCOMM on macOS, and its published protocol notes. This CLI doesn't use the MiniToo's RGB888 media format.
+- [Apple: IOBluetoothRFCOMMChannel](https://developer.apple.com/documentation/iobluetooth/iobluetoothrfcommchannel).
 
-## 免責
-Divoomとは無関係の非公式ツールです。「Divoom」「FlowToo」はDivoomの商標です。プロトコルは公開されている実装と実機の挙動から相互運用のために調べたもので、動作は保証しません。使用は自己責任でお願いします。
+## Disclaimer
+This is an unofficial tool, not affiliated with Divoom. "Divoom" and "FlowToo" are trademarks of Divoom. The protocol was worked out for interoperability from public implementations and the device's behavior. There's no warranty; use it at your own risk.
 
-## ライセンス
-MIT（`LICENSE`）。hass-divoom 由来の部分は、同梱の `LICENSE-hass-divoom.txt`（MIT）に従います。
+## License
+MIT (see `LICENSE`). Parts derived from hass-divoom follow the included `LICENSE-hass-divoom.txt` (MIT).

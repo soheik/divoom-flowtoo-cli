@@ -23,6 +23,15 @@ for line in sys.stdin:
         print("WROTE", flush=True)
         print("RX " + reply[5:].hex(), flush=True)
         continue
+    if data[3:6] == b"\xbd\x2b\x00" and mode != "silent":
+        # Same shapes as a real FlowToo: device ID, then tab-indented JSON reports.
+        print("RX " + packet(4, bytes.fromhex("bd 55 2b 25 d3 c6 23")).hex(), flush=True)
+        print("WROTE", flush=True)
+        for body in ('{\n\t"Command":\t"Channel/SetBrightness",\n\t"Brightness":\t60\n}',
+                     '{\n\t"Command":\t"Sys/DevUpdateConf",\n\t"Time24Flag":\t1,\n\t"AutoPowerOff":\t30\n}',
+                     '{\n\t"Command":\t"Tomato/GetList",\n\t"FinishFlag":\t0\n}'):
+            print("RX " + packet(4, bytes.fromhex("01 55") + body.encode()).hex(), flush=True)
+        continue
     if data[3:5] == b"\x8b\x01" and data[9:11] == b"\x01\0" and mode == "resend":
         print("RX " + packet(4, bytes.fromhex("8b 55 01 00 00")).hex(), flush=True)
     print("WROTE", flush=True)

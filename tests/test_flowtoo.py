@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import shutil
@@ -122,6 +123,27 @@ class CLI(unittest.TestCase):
         run = self.cli("clock", "848", mode="write_error")
         self.assertNotEqual(run.returncode, 0)
         self.assertIn("RFCOMM write failed", run.stderr)
+
+    def test_status(self):
+        run = self.cli("status")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.log.read_text().split(), ["010500bd2b00ed0002"])
+        self.assertIn("DeviceId: 600232741", run.stdout)
+        self.assertIn("Brightness: 60", run.stdout)
+        self.assertIn("  Time24Flag: 1", run.stdout)
+        self.assertIn("Other messages: Tomato/GetList", run.stdout)
+
+    def test_status_json(self):
+        run = self.cli("status", "--json")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        status = json.loads(run.stdout)
+        self.assertEqual(status["DeviceId"], 600232741)
+        self.assertEqual(status["Messages"][1], {"Command": "Sys/DevUpdateConf", "Time24Flag": 1, "AutoPowerOff": 30})
+
+    def test_status_without_reply_fails(self):
+        run = self.cli("status", mode="silent")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("did not answer", run.stderr)
 
     def test_invalid_inputs(self):
         for cmd, val in (("brightness","101"),("countdown","00:60"),("clock","-1")):

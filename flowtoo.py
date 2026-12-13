@@ -255,6 +255,55 @@ def transmit(link, packets, is_media=False, send_without_request=False):
     return f"Sent {len(packets)-1} image chunks; {suffix}. Check the FlowToo screen."
 
 
+STATUS_REQUEST = packet(0xbd, b"\x2b\x00")  # device info; FlowToo then reports its state
+
+
+def read_status(link, quiet=0.5, limit=3.0):
+    """Collect replies to the device-info request until the device goes quiet."""
+    frames = link.write(STATUS_REQUEST)
+    end = time.monotonic() + limit
+    while time.monotonic() < end:
+        more = link.receive(min(quiet, max(0, end - time.monotonic())))
+        if not more:
+            break
+        frames.extend(more)
+    return parse_status(frames)
+
+
+def parse_status(frames):
+    status = {"DeviceId": None, "Messages": []}
+    for f in frames:
+        if len(f) < 3 or f[0] != 4 or f[2] != 0x55:
+            continue
+        op, data = f[1], f[3:]
+        if op == 0xbd and data[:1] == b"\x2b" and len(data) >= 5:
+            status["DeviceId"] = int.from_bytes(data[1:5], "little")
+        elif op == 0x01:
+            with contextlib.suppress(ValueError):
+                status["Messages"].append(json.loads(data.rstrip(b"\0").decode("utf-8")))
+    if status["DeviceId"] is None and not status["Messages"]:
+        raise TimeoutError("FlowToo did not answer the status request")
+    return status
+
+
+def format_status(status):
+    lines = [f"DeviceId: {status['DeviceId']}"]
+    requests = []
+    for m in status["Messages"]:
+        cmd = m.get("Command", "?")
+        fields = {k: v for k, v in m.items() if k != "Command"}
+        if cmd == "Channel/SetBrightness":
+            lines.append(f"Brightness: {fields.get('Brightness')}")
+        elif cmd == "Sys/DevUpdateConf":
+            lines.append("Settings:")
+            lines += [f"  {k}: {v}" for k, v in fields.items()]
+        else:
+            requests.append(cmd)
+    if requests:
+        lines.append("Other messages: " + ", ".join(requests))
+    return "\n".join(lines)
+
+
 def bounded(low, high):
     def convert(s):
         try:
@@ -289,6 +338,8 @@ def main(argv=None):
     sub.add_parser("clock", help="select a clock face by numeric ID").add_argument("value", type=bounded(0, 2**31-1))
     sub.add_parser("countdown", help="start the device countdown").add_argument("value", type=duration)
     sub.add_parser("devices", help="list locally paired FlowToo devices")
+    sub.add_parser("status", help="show device ID, brightness and settings").add_argument(
+        "--json", action="store_true", help="print the decoded replies as JSON")
     a = p.parse_args(argv)
     is_media = a.cmd in ("text", "image")
     if (a.preview or a.send_without_request) and not is_media:
@@ -309,6 +360,8 @@ def main(argv=None):
             packets = [packet(0x74, bytes([a.value])), config(Command="Channel/SetBrightness", Brightness=a.value)]
         elif a.cmd == "clock":
             packets = [config(Command="Channel/SetClockSelectId", ClockId=a.value)]
+        elif a.cmd == "status":
+            packets = [STATUS_REQUEST]
         else:
             packets = [packet(0x72, bytes([3, 1, *a.value]))]
         if a.dry_run:
@@ -321,7 +374,11 @@ def main(argv=None):
         link = Link([helper, a.mac.replace("-", ":"), str(a.channel)])
         try:
             link.until("READY", 20)
-            print(transmit(link, packets, is_media, a.send_without_request))
+            if a.cmd == "status":
+                status = read_status(link)
+                print(json.dumps(status, ensure_ascii=False, indent=2) if a.json else format_status(status))
+            else:
+                print(transmit(link, packets, is_media, a.send_without_request))
         finally:
             link.close()
         return 0
