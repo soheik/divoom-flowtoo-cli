@@ -128,10 +128,11 @@ class CLI(unittest.TestCase):
         run = self.cli("status")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(self.log.read_text().split(), ["010500bd2b00ed0002"])
-        self.assertIn("DeviceId: 600232741", run.stdout)
-        self.assertIn("Brightness: 60", run.stdout)
-        self.assertIn("  Time24Flag: 1", run.stdout)
-        self.assertIn("Other messages: Tomato/GetList", run.stdout)
+        self.assertIn("  DeviceId: 600232741", run.stdout)
+        self.assertIn("  Brightness: 60", run.stdout)
+        self.assertIn("  24-hour clock (Time24Flag): on", run.stdout)
+        self.assertIn("  Auto power-off (AutoPowerOff): 30", run.stdout)
+        self.assertIn("Asked of the app\n  Tomato/GetList", run.stdout)
 
     def test_status_json(self):
         run = self.cli("status", "--json")

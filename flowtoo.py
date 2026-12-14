@@ -286,21 +286,43 @@ def parse_status(frames):
     return status
 
 
+# Sys/DevUpdateConf keys: (label, True when the value is a 0/1 switch).
+# LTime and SProt are matched by value to LockScreenTime and ScreenProtection in the app's Sys/GetConf.
+SETTINGS = {
+    "Time24Flag": ("24-hour clock", True),
+    "TemperatureMode": ("Temperature mode", False),
+    "DateFormat": ("Date format", False),
+    "NotificationSound": ("Notification sound", False),
+    "OnOffVolume": ("Power on/off sound", False),
+    "BluetoothAutoConnect": ("Bluetooth auto-connect", True),
+    "AutoPowerOff": ("Auto power-off", False),
+    "LTime": ("Screen lock time", False),
+    "SProt": ("Screen protection", True),
+    "Language": ("Language code", False),
+}
+
+
+def format_setting(key, value):
+    label, switch = SETTINGS.get(key, (key, False))
+    shown = ("on" if value else "off") if switch and value in (0, 1) else value
+    return f"  {label} ({key}): {shown}" if key in SETTINGS else f"  {key}: {shown}"
+
+
 def format_status(status):
-    lines = [f"DeviceId: {status['DeviceId']}"]
+    lines = ["Device", f"  DeviceId: {status['DeviceId']}"]
     requests = []
     for m in status["Messages"]:
         cmd = m.get("Command", "?")
         fields = {k: v for k, v in m.items() if k != "Command"}
         if cmd == "Channel/SetBrightness":
-            lines.append(f"Brightness: {fields.get('Brightness')}")
+            lines += ["Display", f"  Brightness: {fields.get('Brightness')}"]
         elif cmd == "Sys/DevUpdateConf":
-            lines.append("Settings:")
-            lines += [f"  {k}: {v}" for k, v in fields.items()]
+            lines.append("Settings")
+            lines += [format_setting(k, v) for k, v in fields.items()]
         else:
             requests.append(cmd)
     if requests:
-        lines.append("Other messages: " + ", ".join(requests))
+        lines += ["Asked of the app", "  " + ", ".join(requests)]
     return "\n".join(lines)
 
 

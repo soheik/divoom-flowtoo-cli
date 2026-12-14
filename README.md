@@ -23,7 +23,7 @@ If macOS asks whether Terminal may use Bluetooth, allow it. If the connection fa
 flowtoo text "Task completed"
 flowtoo image success.gif
 flowtoo brightness 30
-flowtoo clock 848
+flowtoo clock 1263
 flowtoo countdown 25:00
 flowtoo status
 ```
@@ -31,22 +31,22 @@ flowtoo status
 - `text`: wraps and centers the text, then sends it as **one still image**. If Japanese or other non-Latin text doesn't show, pass `--font /path/to/font.ttc` after `text`.
 - `image`: PNG, JPEG, GIF and so on. Only the first frame of a GIF is sent. The image keeps its aspect ratio and is fitted onto a black background. It is sent at 128×128, as in the upstream implementation, not at the screen's physical resolution. How the device scales and positions it hasn't been checked on real hardware.
 - `brightness`: 0 to 100.
-- `clock`: selects a clock face by ID; it doesn't set the time. **It only switches to clock faces already installed on the device.** The device accepts any ID (it replies `bd 2a <ID>`), but IDs from the public catalog, such as 848 or 10, don't show unless the Divoom app has installed that face on the device. 848 is the example from the upstream README, and it didn't switch on real hardware.
+- `clock`: selects a clock face by ID; it doesn't set the time. FlowToo uses its own ID range: the faces in the Divoom app's "My clocks" list on this device were 1233–1321, and `flowtoo clock 1263` (Rainbow) switched on real hardware. IDs from the public catalog used by other models, such as 848 or 10, don't switch it. The device acknowledges any ID (it replies `bd 2a <ID>`), so a face that doesn't appear usually means the ID isn't one of this device's. The IDs are per account and device; see your own list in the Divoom app.
 - `countdown`: starts the device's timer, in minutes:seconds; 25:00 is 25 minutes. The CLI doesn't need to keep running after it sends the command.
-- `status`: shows the device ID, current brightness and device settings (24-hour clock, auto power-off and so on). `--json` prints the JSON the device sent as is. It sends the device-info request (`0xbd 2b 00`) and collects the device's reports until they stop for about 0.5 seconds. It doesn't change the screen.
+- `status`: shows the device ID, current brightness and device settings under readable names, with the raw key in parentheses (24-hour clock, auto power-off and so on); anything it doesn't know is printed under its raw key. `--json` prints the JSON the device sent as is. It sends the device-info request (`0xbd 2b 00`) and collects the device's reports until they stop for about 0.5 seconds. It doesn't change the screen.
 - `--mac` sets the address for one run and `--channel` sets the RFCOMM channel (default 1). Put these common options before the subcommand.
 
 ## Trying it without Bluetooth
 ```sh
 flowtoo --dry-run --preview preview.png text "Task completed"
 flowtoo --dry-run --preview preview.png image success.gif
-flowtoo --dry-run clock 848
+flowtoo --dry-run clock 1263
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
 To tell connection problems apart from image-transfer problems, check the screen after `brightness 30` first, then after `text`. `RFCOMM write completed` only means the write succeeded, not that the screen changed. For images, the CLI waits for the device to ask for the data before sending chunks, and gives up if no request arrives. Only if you've confirmed that the device is connected and just isn't sending that request, you can try `flowtoo --send-without-request image success.gif` as an experiment.
 
-Built on macOS 27 / Swift 6.4 and checked on a real FlowToo: `brightness`, `text`, `image`, `countdown` and `status` work (2026-12-13). As described above, `clock` only works for faces installed on the device. The CLI only changes what is shown and display settings; it doesn't touch custom pages or firmware.
+Built on macOS 27 / Swift 6.4 and checked on a real FlowToo: `brightness`, `text`, `image`, `countdown` and `status` work, and so does `clock` with an ID from the device's own list (2026-12-13/14). The CLI only changes what is shown and display settings; it doesn't touch custom pages or firmware.
 
 ## References
 - [hass-divoom](https://github.com/d03n3rfr1tz3/hass-divoom/tree/7582d4fe56f75fe47834e063e7214a0b1ffcbff1): its FlowToo implementation and tests, for RGB565 big-endian pixels, Zstandard window log 16, transfer requests and resends, and the brightness, clock and timer commands. Its MIT license is included.
