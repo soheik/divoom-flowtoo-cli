@@ -145,12 +145,25 @@ HELPER = "flowtoo-rfcomm" if sys.platform == "darwin" else "flowtoo_rfcomm_linux
 
 
 class Link:
-    def __init__(self, args):
+    def __init__(self, args, verbose=False):
+        self.verbose = verbose
+        self.started = time.monotonic()
         self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.selector = selectors.DefaultSelector()
         self.selector.register(self.proc.stdout, selectors.EVENT_READ)
         self.buf = bytearray()
         self.decoder = Responses()
+
+    def log(self, direction, data):
+        if self.verbose:
+            shown = data.hex(" ") if len(data) <= 24 else data[:24].hex(" ") + f" ... ({len(data)} bytes)"
+            print(f"[{time.monotonic() - self.started:6.3f}s] {direction} {shown}", file=sys.stderr)
+
+    def feed(self, line):
+        frames = list(self.decoder.feed(bytes.fromhex(line[3:])))
+        for f in frames:
+            self.log("RX", f)
+        return frames
 
     def close(self):
         self.selector.close()
@@ -189,10 +202,11 @@ class Link:
             if line == event:
                 return frames
             if line.startswith("RX "):
-                frames.extend(self.decoder.feed(bytes.fromhex(line[3:])))
+                frames.extend(self.feed(line))
         raise TimeoutError(f"Bluetooth helper did not report {event}")
 
     def write(self, data):
+        self.log("TX", data)
         self.proc.stdin.write(b"TX " + data.hex().encode("ascii") + b"\n")
         self.proc.stdin.flush()
         return self.until("WROTE", 5)
@@ -205,7 +219,7 @@ class Link:
             if line is None:
                 return frames
             if line.startswith("RX "):
-                frames.extend(self.decoder.feed(bytes.fromhex(line[3:])))
+                frames.extend(self.feed(line))
             if time.monotonic() >= limit:
                 return frames
 
@@ -352,6 +366,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--mac", default=os.environ.get("FLOWTOO_MAC"), help="paired device address (or FLOWTOO_MAC)")
     p.add_argument("--channel", type=bounded(1, 30), default=1, help="RFCOMM channel, default 1")
+    p.add_argument("--verbose", action="store_true", help="print sent and received frames with timestamps to stderr")
     p.add_argument("--dry-run", action="store_true", help="build packets without Bluetooth")
     p.add_argument("--preview", type=Path, help="save the 128×128 text/image frame as a PNG")
     p.add_argument("--send-without-request", action="store_true", help="try media chunks if the device doesn't request them")
@@ -397,7 +412,7 @@ def main(argv=None):
             return 0
         if not a.mac or not MAC.fullmatch(a.mac) or (":" in a.mac and "-" in a.mac):
             p.error("set FLOWTOO_MAC (see flowtoo devices) or pass --mac AA:BB:CC:DD:EE:FF")
-        link = Link([helper, a.mac.replace("-", ":"), str(a.channel)])
+        link = Link([helper, a.mac.replace("-", ":"), str(a.channel)], a.verbose)
         try:
             link.until("READY", 20)
             if a.cmd == "status":

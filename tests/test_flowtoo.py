@@ -142,6 +142,13 @@ class CLI(unittest.TestCase):
         self.assertEqual(status["DeviceId"], 600232741)
         self.assertEqual(status["Messages"][1], {"Command": "Sys/DevUpdateConf", "Time24Flag": 1, "AutoPowerOff": 30})
 
+    def test_verbose_logs_frames_to_stderr(self):
+        run = self.cli("--verbose", "status")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertRegex(run.stderr, r"\] TX 01 05 00 bd 2b 00 ed 00 02")
+        self.assertIn("RX 04 bd 55 2b", run.stderr)
+        self.assertEqual(self.cli("status").stderr, "")
+
     def test_status_without_reply_fails(self):
         run = self.cli("status", mode="silent")
         self.assertEqual(run.returncode, 1)
