@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,7 @@ import unittest
 from PIL import Image
 import zstandard as zstd
 
-from flowtoo import Responses, config, load_image, media, packet, render_text
+from flowtoo import HELPER, Responses, config, load_image, media, packet, render_text
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -77,7 +78,7 @@ class CLI(unittest.TestCase):
         # The wrapper prefers the venv next to it; share ours so dependencies resolve.
         if (ROOT/".venv").exists():
             (self.d/".venv").symlink_to(ROOT/".venv")
-        h = self.d/"flowtoo-rfcomm"
+        h = self.d/HELPER
         h.write_text("#!/usr/bin/env python3\n"+(ROOT/"tests/fake_rfcomm.py").read_text())
         h.chmod(0o755)
         self.log = self.d/"log"
@@ -150,6 +151,60 @@ class CLI(unittest.TestCase):
         for cmd, val in (("brightness","101"),("countdown","00:60"),("clock","-1")):
             self.assertEqual(self.cli(cmd, val).returncode, 2)
         self.assertFalse(self.log.exists())
+
+
+class LinuxHelper(unittest.TestCase):
+    """The Linux helper's relay, driven through a socketpair instead of real Bluetooth."""
+
+    def run_pump(self, stdin_text, device_sends=b""):
+        import flowtoo_rfcomm_linux as helper
+        ours, device = socket.socketpair()
+        r, w = os.pipe()
+        out_r, out_w = os.pipe()
+        saved = os.dup(1)
+        os.dup2(out_w, 1)
+        sys.stdout.flush()
+        try:
+            if device_sends:
+                device.sendall(device_sends)
+            os.write(w, stdin_text.encode())
+            os.close(w)
+            code = helper.pump(ours, r)
+        finally:
+            sys.stdout.flush()
+            os.dup2(saved, 1)
+            os.close(saved)
+            os.close(out_w)
+        lines = os.read(out_r, 65536).decode().splitlines()
+        device.setblocking(False)
+        try:
+            received = device.recv(65536)
+        except BlockingIOError:
+            received = b""
+        for fd in (r, out_r):
+            os.close(fd)
+        ours.close()
+        device.close()
+        return code, lines, received
+
+    def test_tx_is_written_and_acknowledged(self):
+        code, lines, received = self.run_pump("TX 010400741e960002\n")
+        self.assertEqual((code, lines, received), (0, ["WROTE"], bytes.fromhex("010400741e960002")))
+
+    def test_device_bytes_are_reported_as_rx(self):
+        code, lines, _ = self.run_pump("", device_sends=bytes.fromhex("04 8b 55 00"))
+        self.assertEqual(code, 0)
+        self.assertEqual(lines, ["RX 048b5500"])
+
+    def test_malformed_tx_is_an_error(self):
+        code, lines, received = self.run_pump("TX zz\n")
+        self.assertEqual((code, lines, received), (2, ["ERR Invalid transmit frame"], b""))
+
+    def test_usage_error(self):
+        proc = subprocess.run([sys.executable, str(ROOT/"flowtoo_rfcomm_linux.py"), "only-one-arg"],
+                              text=True, capture_output=True, timeout=10)
+        self.assertEqual(proc.returncode, 2)
+        self.assertTrue(proc.stdout.startswith("ERR Specify"))
 
 
 if __name__ == "__main__":

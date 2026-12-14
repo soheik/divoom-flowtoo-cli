@@ -140,6 +140,10 @@ def media(img):
         for i, pos in enumerate(range(0, len(blob), 256))]
 
 
+# macOS talks RFCOMM through the Swift helper built by install.sh; Linux uses a Python one.
+HELPER = "flowtoo-rfcomm" if sys.platform == "darwin" else "flowtoo_rfcomm_linux.py"
+
+
 class Link:
     def __init__(self, args):
         self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -367,7 +371,7 @@ def main(argv=None):
     if (a.preview or a.send_without_request) and not is_media:
         p.error("--preview and --send-without-request require text or image")
     try:
-        helper = ROOT / "flowtoo-rfcomm"
+        helper = ROOT / HELPER
         if a.cmd == "devices":
             if a.dry_run:
                 p.error("devices needs Bluetooth, not --dry-run")
@@ -405,8 +409,8 @@ def main(argv=None):
             link.close()
         return 0
     except FileNotFoundError as e:
-        if e.filename and str(e.filename).endswith("/flowtoo-rfcomm"):
-            print("flowtoo: Bluetooth helper missing. Run ./install.sh on macOS.", file=sys.stderr)
+        if e.filename and str(e.filename).endswith("/" + HELPER):
+            print("flowtoo: Bluetooth helper missing. Run ./install.sh.", file=sys.stderr)
         else:
             print(f"flowtoo: {e}", file=sys.stderr)
     except (OSError, ValueError, ImportError) as e:

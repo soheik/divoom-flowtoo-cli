@@ -1,7 +1,7 @@
 [English](README.md) | **日本語**
 
-# FlowToo CLI for Mac
-Divoom FlowToo にテキストと静止画を表示し、明るさ・時計フェイス・カウントダウンを切り替える小さなCLI。Home Assistant、常駐サーバー、クラウド認証は不要です。Bluetooth Classic / RFCOMMを使います。
+# FlowToo CLI for Mac / Linux
+Divoom FlowToo にテキストと静止画を表示し、明るさ・時計フェイス・カウントダウンを切り替える小さなCLI。Home Assistant、常駐サーバー、クラウド認証は不要です。Bluetooth Classic / RFCOMMを使います（macOS、またはラズパイなどのLinux）。
 
 ## はじめに
 1. FlowTooを起動し、Macの「システム設定 → Bluetooth」でペアリングします。
@@ -17,6 +17,19 @@ flowtoo brightness 30
 ```
 
 ターミナルへのBluetoothアクセスを求められたら許可してください。接続エラー時は、MacでFlowTooを音声出力先にしていないことを確認し、必要ならBluetoothのオーディオ接続を解除します（ペアリングは残す）。スマホのDivoomアプリも閉じてから、再試行してください。このCLIが音声接続を自動で切ることはありません。
+
+### Linux / ラズパイ
+実機では未確認で、中継部分のテストだけ通っています。Python 3.10以上、`python3-venv`、BlueZが必要です（`sudo apt install bluez python3-venv`）。コンパイラは不要で、`install.sh` が仮想環境を作り、RFCOMMはPython標準のBluetoothソケットを使う `flowtoo_rfcomm_linux.py` が担当します。
+
+```sh
+bluetoothctl            # 中で: scan on → pair <ADDRESS> → trust <ADDRESS> → quit
+bash install.sh
+./flowtoo devices
+export FLOWTOO_MAC='AA:BB:CC:DD:EE:FF'
+./flowtoo brightness 30
+```
+
+macOSと同様、FlowTooを音声機器として接続していないこと（`bluetoothctl disconnect <ADDRESS>` ならペアリングは残ります）、スマホのDivoomアプリを閉じていることを確認してください。
 
 ## コマンド
 ```sh
@@ -46,7 +59,7 @@ flowtoo --dry-run clock 1263
 
 まず `brightness 30`、次に `text` の順で、実際の画面を確認すると接続と画像転送を切り分けられます。`RFCOMM write completed` は書き込み結果で、画面が変わったことまで保証しません。画像転送は本体の要求を待ってからチャンクを送ります。要求を受信できなければ打ち切ります。接続済みで待機応答だけがないと確認した場合に限り、実験用に `flowtoo --send-without-request image success.gif` を試せます。
 
-macOS 27 / Swift 6.4のMacでビルドし、FlowToo実機で `brightness`、`text`、`image`、`countdown`、`status` の動作を確認しました。`clock` も、本体の一覧にあるIDなら切り替わります（2026-12-13/14）。書き換えるのは表示や設定のみで、カスタムページやファームウェアには触れません。
+Linuxでも同じコマンドが `flowtoo_rfcomm_linux.py` 経由で動きます。macOS 27 / Swift 6.4のMacでビルドし、FlowToo実機で `brightness`、`text`、`image`、`countdown`、`status` の動作を確認しました。`clock` も、本体の一覧にあるIDなら切り替わります（2026-12-13/14）。書き換えるのは表示や設定のみで、カスタムページやファームウェアには触れません。
 
 ## 参照資料
 - [hass-divoom](https://github.com/d03n3rfr1tz3/hass-divoom/tree/7582d4fe56f75fe47834e063e7214a0b1ffcbff1) のFlowToo専用実装とテスト。RGB565ビッグエンディアン、Zstandard window log 16、転送の要求と再送、明るさ・時計・タイマーのコマンドを参照。上流のMITライセンスを同梱。
