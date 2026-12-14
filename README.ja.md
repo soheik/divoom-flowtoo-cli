@@ -19,7 +19,7 @@ flowtoo brightness 30
 ターミナルへのBluetoothアクセスを求められたら許可してください。接続エラー時は、MacでFlowTooを音声出力先にしていないことを確認し、必要ならBluetoothのオーディオ接続を解除します（ペアリングは残す）。スマホのDivoomアプリも閉じてから、再試行してください。このCLIが音声接続を自動で切ることはありません。
 
 ### Linux / ラズパイ
-実機では未確認で、中継部分のテストだけ通っています。Python 3.10以上、`python3-venv`、BlueZが必要です（`sudo apt install bluez python3-venv`）。コンパイラは不要で、`install.sh` が仮想環境を作り、RFCOMMはPython標準のBluetoothソケットを使う `flowtoo_rfcomm_linux.py` が担当します。
+Raspberry Pi 3 Model B（Raspberry Pi OS 12 bookworm、BlueZ 5.66）で、`brightness`、`status`、`countdown`、`clock`、`text --send-without-request` の動作を確認しました。本体がデータを要求するのを待つ通常の `text` と `image` は、ここでは何も送られず、調査中です（SO-45）。Python 3.10以上、`python3-venv`、BlueZが必要です（`sudo apt install bluez python3-venv`）。コンパイラは不要で、`install.sh` が仮想環境を作り（先にpipを更新するので、Pillowのビルド済みパッケージが使われます）、RFCOMMはPython標準のBluetoothソケットを使う `flowtoo_rfcomm_linux.py` が担当します。
 
 ```sh
 bluetoothctl            # 中で: scan on → pair <ADDRESS> → trust <ADDRESS> → quit
@@ -29,7 +29,7 @@ export FLOWTOO_MAC='AA:BB:CC:DD:EE:FF'
 ./flowtoo brightness 30
 ```
 
-macOSと同様、FlowTooを音声機器として接続していないこと（`bluetoothctl disconnect <ADDRESS>` ならペアリングは残ります）、スマホのDivoomアプリを閉じていることを確認してください。
+macOSと同様、ほかの機器（スマホのDivoomアプリ、別のコンピュータ）がFlowTooに接続していないことを確認してください。接続中だと `Host is down` で失敗します。`bluetoothctl disconnect <ADDRESS>` なら接続だけが切れ、ペアリングは残ります。コマンドごとに接続し直すため、実行のたびに本体から接続音が鳴ります。
 
 ## コマンド
 ```sh

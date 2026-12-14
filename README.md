@@ -19,7 +19,7 @@ flowtoo brightness 30
 If macOS asks whether Terminal may use Bluetooth, allow it. If the connection fails, make sure the FlowToo isn't your Mac's audio output; if needed, disconnect its Bluetooth audio connection but keep it paired. Close the Divoom app on your phone too, then try again. This CLI never disconnects the audio connection for you.
 
 ### Linux / Raspberry Pi
-Untested on real hardware so far; the relay is covered by tests only. You need Python 3.10 or later, `python3-venv` and BlueZ (`sudo apt install bluez python3-venv`). No compiler is needed: `install.sh` sets up the virtualenv and `flowtoo_rfcomm_linux.py` does the RFCOMM part with Python's own Bluetooth sockets.
+Checked on a Raspberry Pi 3 Model B (Raspberry Pi OS 12 bookworm, BlueZ 5.66): `brightness`, `status`, `countdown`, `clock` and `text --send-without-request` work. Plain `text` and `image`, which wait for the device to ask for the data, did not send anything there and are still being looked into (SO-45). You need Python 3.10 or later, `python3-venv` and BlueZ (`sudo apt install bluez python3-venv`). No compiler is needed: `install.sh` sets up the virtualenv (upgrading pip first, so that prebuilt Pillow wheels are used) and `flowtoo_rfcomm_linux.py` does the RFCOMM part with Python's own Bluetooth sockets.
 
 ```sh
 bluetoothctl            # then: scan on, pair <ADDRESS>, trust <ADDRESS>, quit
@@ -29,7 +29,7 @@ export FLOWTOO_MAC='AA:BB:CC:DD:EE:FF'
 ./flowtoo brightness 30
 ```
 
-As on macOS, make sure the FlowToo isn't connected as audio (`bluetoothctl disconnect <ADDRESS>` keeps the pairing) and that the phone's Divoom app is closed.
+As on macOS, make sure no other device (the phone's Divoom app, another computer) is connected to the FlowToo; otherwise the connection fails with `Host is down`. `bluetoothctl disconnect <ADDRESS>` drops a connection but keeps the pairing. The device chimes each time the CLI connects, because every command opens a new connection.
 
 ## Commands
 ```sh
